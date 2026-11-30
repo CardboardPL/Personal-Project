@@ -123,16 +123,41 @@ export class LinkedList {
         return node;
     }
 
-    splice(nodePrev, nodeNext, node, affectedNodeCount = null) {
+    splice(nodePrev, nodeNext, node, nodeInList, affectedNodeCount = null) {
         if (!(nodePrev instanceof Node) && nodePrev !== null) throw new Error('Invalid nodePrev argument: nodePrev must be an instance of Node or null');
         if (!(nodeNext instanceof Node) && nodeNext !== null) throw new Error('Invalid nodeNext argument: nodeNext must be an instance of Node or null');
         if (!(node instanceof Node) && node !== null) throw new Error('Invalid node argument: node must be an instance of Node or null');
         if (affectedNodeCount !== null && (!Number.isInteger(affectedNodeCount) || affectedNodeCount < 0)) throw new Error('Invalid affectedNodeCount argument');
-
         if (!this.head && (nodePrev || nodeNext)) throw new Error('Tried splicing an empty list');
+        if (node && (nodePrev === node || nodeNext === node)) throw new Error('Inserted node cannot be nodeNext or nodePrev');
+        if (!node && nodeInList) throw new Error('nodeInList requires a node');
+        
+        if (nodeInList) {
+            this.#detach(node);
+            this.#length--;
+        }
+
+        const gapIsEmpty = 
+            (nodePrev && (nodePrev.next === nodeNext)) || 
+            (nodeNext && (nodeNext.prev === nodePrev));
+
+        if (gapIsEmpty && !node) {
+            return [null, null, 0];
+        }
+
         const diff = 
+            gapIsEmpty ? 0 :
             !nodePrev && !nodeNext ? this.#length : 
             typeof affectedNodeCount === 'number' ? affectedNodeCount : this.#countItems(nodePrev ? nodePrev.next : this.head, nodeNext);
+
+        let chainHead = null;
+        let chainTail = null;
+        if (!gapIsEmpty && this.head) {
+            chainHead = nodePrev ? nodePrev.next : this.head;
+            chainTail = nodeNext ? nodeNext.prev : this.tail;
+            chainHead.prev = null;
+            chainTail.next = null;
+        }
 
         // Handle no node case
         if (!node) {
@@ -155,7 +180,7 @@ export class LinkedList {
             }
 
             this.#length -= diff;
-            return null;
+            return [chainHead, chainTail, diff];
         }
 
         // Handle one node case
@@ -189,7 +214,7 @@ export class LinkedList {
         }
 
         this.#length = this.#length + 1 - diff;
-        return node;
+        return [chainHead, chainTail, diff];
     }
 
     /**
