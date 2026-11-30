@@ -109,7 +109,7 @@ export class IdTree {
             newNode.parent = descendantNode.parent;
 
             // Replace the original node in the children list of the parent node
-            descendantNode.parent.children.splice(descendantNode.prev, descendantNode.next, newNode, 1);
+            descendantNode.parent.children.splice(descendantNode.prev, descendantNode.next, newNode, false, 1);
 
             // Reset original node connections
             descendantNode.prev = null;
