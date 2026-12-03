@@ -123,32 +123,34 @@ export class LinkedList {
         return node;
     }
 
-    splice(nodePrev, nodeNext, node, nodeInList, affectedNodeCount = null) {
+    /**
+     * Splices a chain of nodes between two nodes in the list if a nodeChain is provided else it will simply disconnect the chain between the prev and next nodes.
+     * Note: NodeChain instances must be accurate to prevent the list from being corrupted.
+     * @param {Node|null} nodePrev - the node before the insertion/deletion area. Must be before NodeNext to avoid corruptions.
+     * @param {Node|null} nodeNext - the node after the insertion/deletion area. Must be after nodePrev to avoid corruptions.
+     * @param {NodeChain|null} nodeChain - the chain of nodes that will be inserted between nodePrev and nodeNext.
+     * @param {Number|null} affectedNodeCount - optional parameter: the length of the chain between nodePrev and nodeNext. Must be accurate as it can silently corrupt the length counter.
+     * @returns a nodeChain instance representing the removed range or null if nothing was removed.
+     */
+    splice(nodePrev, nodeNext, nodeChain = null, affectedNodeCount = null) {
         if (!(nodePrev instanceof Node) && nodePrev !== null) throw new Error('Invalid nodePrev argument: nodePrev must be an instance of Node or null');
         if (!(nodeNext instanceof Node) && nodeNext !== null) throw new Error('Invalid nodeNext argument: nodeNext must be an instance of Node or null');
-        if (!(node instanceof Node) && node !== null) throw new Error('Invalid node argument: node must be an instance of Node or null');
-        if (affectedNodeCount !== null && (!Number.isInteger(affectedNodeCount) || affectedNodeCount < 0)) throw new Error('Invalid affectedNodeCount argument');
         if (!this.head && (nodePrev || nodeNext)) throw new Error('Tried splicing an empty list');
-        if (node && (nodePrev === node || nodeNext === node)) throw new Error('Inserted node cannot be nodeNext or nodePrev');
-        if (!node && nodeInList) throw new Error('nodeInList requires a node');
+        if (nodeChain !== null && (!(nodeChain instanceof NodeChain) || nodeChain.head == null || nodeChain.tail == null)) throw new Error('Invalid nodeChain argument: nodeChain must be a non-empty instance of NodeChain or null');
+        if (affectedNodeCount !== null && !(Number.isInteger(affectedNodeCount) && affectedNodeCount >= 0)) throw new Error('Invalid affectedNodeCount argument: affectedNodeCount must be a non-negative integer or null');
         
-        if (nodeInList) {
-            this.#detach(node);
-            this.#length--;
-        }
-
         const gapIsEmpty = 
             (nodePrev && (nodePrev.next === nodeNext)) || 
             (nodeNext && (nodeNext.prev === nodePrev));
 
-        if (gapIsEmpty && !node) {
-            return [null, null, 0];
+        if (gapIsEmpty && !nodeChain) {
+            return null;
         }
 
         const diff = 
             gapIsEmpty ? 0 :
             !nodePrev && !nodeNext ? this.#length : 
-            typeof affectedNodeCount === 'number' ? affectedNodeCount : this.#countItems(nodePrev ? nodePrev.next : this.head, nodeNext);
+            affectedNodeCount !== null ? affectedNodeCount : this.#countItems(nodePrev ? nodePrev.next : this.head, nodeNext);
 
         let chainHead = null;
         let chainTail = null;
@@ -159,8 +161,8 @@ export class LinkedList {
             chainTail.next = null;
         }
 
-        // Handle no node case
-        if (!node) {
+        // Handle no nodeChain case
+        if (!nodeChain) {
             if (!nodePrev) {
                 if (!nodeNext) {
                     this.head = null;
@@ -180,14 +182,16 @@ export class LinkedList {
             }
 
             this.#length -= diff;
-            return [chainHead, chainTail, diff];
+            return chainHead ? new NodeChain(chainHead, chainTail, diff) : null;
         }
 
         // Handle one node case
         if (!nodePrev) {
+            let node = nodeChain.head;
             this.head = node;
             node.prev = null;
 
+            node = nodeChain.tail;
             if (!nodeNext) {
                 node.next = null;
                 this.tail = node;
@@ -197,24 +201,31 @@ export class LinkedList {
                 nodeNext.prev = node;
             }
         } else if (!nodeNext) {
+            let node = nodeChain.tail;
             this.tail = node;
             node.next = null;
 
             // Handle Previous Node
+            node = nodeChain.head;
             node.prev = nodePrev;
             nodePrev.next = node;
         } else {
             // Handle Previous Node
+            let node = nodeChain.head;
             node.prev = nodePrev;
             nodePrev.next = node;
 
             // Handle Next Node
+            node = nodeChain.tail;
             node.next = nodeNext;
             nodeNext.prev = node;
         }
 
-        this.#length = this.#length + 1 - diff;
-        return [chainHead, chainTail, diff];
+        this.#length = this.#length + nodeChain.length - diff;
+        nodeChain.head = null;
+        nodeChain.tail = null;
+        nodeChain.length = 0;
+        return chainHead ? new NodeChain(chainHead, chainTail, diff) : null;
     }
 
     /**
@@ -307,10 +318,10 @@ export class LinkedList {
      */
     removeNode(node) {
         if (!(node instanceof Node) && node !== null) throw new Error('Tried deleting an invalid node');
-        if (!node) return null;
+        if (!node) return false;
         this.#detach(node);
         this.#length--;
-        return node;
+        return true;
     }
 
     clear() {
@@ -367,5 +378,22 @@ export class Node {
         this.prev = null;
         this.next = null;
         this.data = data;
+    }
+}
+
+export class NodeChain {
+    constructor(head, tail, length) {
+        this.head = head;
+        this.tail = tail;
+        this.length = length;
+    }
+
+    *[Symbol.iterator]() {
+        let curr = this.head;
+        while (curr) {
+            const next = curr.next;
+            yield curr;
+            curr = next;
+        }
     }
 }
