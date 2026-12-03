@@ -157,8 +157,9 @@ export class LinkedList {
         if (!gapIsEmpty && this.head) {
             chainHead = nodePrev ? nodePrev.next : this.head;
             chainTail = nodeNext ? nodeNext.prev : this.tail;
-            chainHead.prev = null;
-            chainTail.next = null;
+
+            if (chainHead) chainHead.prev = null;
+            if (chainTail) chainTail.next = null;
         }
 
         // Handle no nodeChain case
