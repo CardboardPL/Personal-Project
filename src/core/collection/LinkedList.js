@@ -315,7 +315,7 @@ export class LinkedList {
     /** Removes a desired node from the list.
      * @public
      * @param {Node} node - The node being removed from the list.
-     * @returns the removed node.
+     * @returns a boolean representing whether it was successful or not assuming a valid node or null is passed.
      */
     removeNode(node) {
         if (!(node instanceof Node) && node !== null) throw new Error('Tried deleting an invalid node');
